@@ -1,0 +1,4 @@
+# rates of timers in Hz
+rate:
+  publish_hello_world: 1.0  # [Hz]
+  check_permit: 1.0     # [Hz]
