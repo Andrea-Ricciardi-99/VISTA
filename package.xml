@@ -4,7 +4,7 @@
   <name>vista</name>
   <version>0.0.1</version>
   <description>VISTA: Visual Intelligence State-Tree Architecture</description>
-  <maintainer email="user@todo.todo">user</maintainer>
+  <maintainer email="aricciardi132@gmail.com">Andrea Ricciardi</maintainer>
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
