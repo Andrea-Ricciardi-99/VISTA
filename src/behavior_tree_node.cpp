@@ -29,17 +29,20 @@ public:
         : BT::ConditionNode(name, config) {}
 
     static BT::PortsList providedPorts() {
-        return { BT::InputPort<int>("hazard_level_threshold") };
+        return { 
+            BT::InputPort<int>("hazard_level_threshold"),
+            BT::InputPort<int>("hazard_level") 
+        };
     }
 
     BT::NodeStatus tick() override {
-        auto hazard_level = getInput<int>("hazard_level");
+        auto hazard_level_res = getInput<int>("hazard_level");
         int threshold;
         if (!getInput("hazard_level_threshold", threshold)) {
             throw BT::RuntimeError("missing required input [hazard_level_threshold]");
         }
         
-        if (hazard_level && *hazard_level >= threshold) {
+        if (hazard_level_res && *hazard_level_res >= threshold) {
             return BT::NodeStatus::SUCCESS; // Condition met
         }
         return BT::NodeStatus::FAILURE; // Condition not met
@@ -51,7 +54,9 @@ public:
     IsTargetVisible(const std::string& name, const BT::NodeConfiguration& config)
         : BT::ConditionNode(name, config) {}
 
-    static BT::PortsList providedPorts() { return {}; }
+    static BT::PortsList providedPorts() { 
+        return { BT::InputPort<bool>("target_visible") };
+    }
 
     BT::NodeStatus tick() override {
         auto visible = getInput<bool>("target_visible");
@@ -143,7 +148,7 @@ void BehaviorTreeNode::create_behavior_tree() {
     
     // GEMINI.md: Fallback -> (1) Hazard? (2) Target? (3) Default
     static const char* xml_text = R"(
-        <root main_tree_to_execute = "MainTree">
+        <root BTCPP_format="4">
             <BehaviorTree ID="MainTree">
                 <Fallback name="root_fallback">
                     <Sequence name="hazard_sequence">
