@@ -146,7 +146,7 @@ void BehaviorTreeNode::create_behavior_tree() {
     blackboard_->set("hazard_level", 0);
     blackboard_->set("target_visible", false);
     
-    // GEMINI.md: Fallback -> (1) Hazard? (2) Target? (3) Default
+    // Fallback -> (1) Hazard? (2) Target? (3) Default
     static const char* xml_text = R"(
         <root BTCPP_format="4">
             <BehaviorTree ID="MainTree">
