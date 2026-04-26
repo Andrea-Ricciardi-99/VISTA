@@ -1,0 +1,48 @@
+# Parameters for the GemmaPerceptionNode
+gemma_perception_node:
+  ros__parameters:
+
+    # VLM Server connection details
+    vlm:
+      host: "localhost"
+      port: 8080
+
+    # ROS2 topic for the input camera image
+    image_topic: "/image_raw"
+
+    # ROS2 topic for publishing the VLM's perception data
+    vlm_data_topic: "/vlm_data"
+
+    # Quality for JPEG encoding (1-100)
+    jpeg_quality: 90
+
+    # The system prompt sent to the VLM with every image.
+    system_prompt: |
+      You are an expert robot vision system. Your task is to analyze the provided
+      image and output a structured JSON response describing the scene.
+      The JSON should have the following schema:
+      {
+        "scene_state": "string",
+        "hazard_level": "int (0-3)",
+        "target_visible": "bool",
+        "target_bbox": "[x1,y1,x2,y2]|null",
+        "confidence": "float",
+        "description": "string"
+      }
+      - "scene_state": A concise description of the overall scene.
+      - "hazard_level": An integer from 0 (no hazard) to 3 (critical hazard).
+      - "target_visible": True if a specific target (e.g., a rescue dummy, a specific object) is visible, false otherwise.
+      - "target_bbox": Bounding box [x1, y1, x2, y2] of the target if visible, otherwise null.
+      - "confidence": A float from 0.0 to 1.0 indicating confidence in the perception.
+      - "description": A detailed natural language description of the scene and any identified objects or hazards.
+      Ensure the output is valid JSON and nothing else. Do not include any conversational text outside the JSON.
+
+# Parameters for the BehaviorTreeNode
+behavior_tree_node:
+  ros__parameters:
+    
+    # Topic to subscribe to for VLM data
+    vlm_data_topic: "/vlm_data"
+
+    # Rate at which to tick the behavior tree in Hz
+    bt_tick_rate: 50.0

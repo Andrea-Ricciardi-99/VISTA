@@ -8,3 +8,6 @@ __pycache__
 .vscode
 
 compile_commands.json
+
+# Ignore vendored dependencies
+/src/third_party/

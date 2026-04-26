@@ -1,0 +1,12 @@
+VISTA - Visual Intelligence State-Tree Architecture
+Copyright 2026 Andrea Ricciardi
+
+This product includes software developed by Andrea Ricciardi.
+
+This product includes BehaviorTree.CPP, which is licensed under the MIT License.
+A copy of the MIT License for BehaviorTree.CPP can be found in:
+  src/third_party/behaviortree_cpp/LICENSE.md
+
+This product is designed to be used with the Gemma models, which are licensed under the Apache 2.0 License.
+You can find more information about the Gemma License here:
+  https://ai.google.dev/gemma/apache_2
