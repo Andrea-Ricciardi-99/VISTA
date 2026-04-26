@@ -7,7 +7,8 @@ startup_window: vista
 pre_window: 
   - source ./../../../install/setup.bash
   - export RMW_IMPLEMENTATION=rmw_zenoh_cpp
-  - export LLAMA_SERVER_DIR=~/Documents/GitHub/llama.cpp
+  - export LLAMA_SERVER_DIR=/home/andrea/Documents/GitHub/llama.cpp
+  - export ROSBAG_DIR=/home/andrea/Desktop/calib\ rosbags/extrinsics_onboard_bag/
 windows:
   - router:
       layout: tiled
@@ -21,3 +22,11 @@ windows:
       layout: tiled
       panes:
         - sleep 5; ros2 launch vista vista.launch.py
+  - rosbag_player:
+      layout: tiled
+      panes:
+        - ros2 bag play $ROSBAG_DIR --loop
+  - vlm_data:
+      layout: tiled
+      panes:
+        - ros2 topic echo /vlm_data

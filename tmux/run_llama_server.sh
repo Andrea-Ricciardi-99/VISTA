@@ -16,12 +16,4 @@ fi
 echo "Starting llama-server from $LLAMA_CPP_DIR"
 cd "$LLAMA_CPP_DIR" || exit
 
-./llama-server \
-  -m ~/models/gemma-4/gemma-4-E4B-it-Q4_K_M.gguf \
-  --alias vista-gemma \
-  --mmproj ~/models/gemma-4/mmproj-F16.gguf \
-  --no-mmproj-offload \
-  --host 0.0.0.0 \
-  --port 8080 \
-  -ngl 99 \
-  -c 2048
+./llama-server   -m ~/models/gemma-4/gemma-4-E4B-it-Q4_K_M.gguf   --alias vista-gemma   --mmproj ~/models/gemma-4/mmproj-F16.gguf   --no-mmproj-offload   --host 0.0.0.0   --port 8080   -ngl 99   -c 2048
