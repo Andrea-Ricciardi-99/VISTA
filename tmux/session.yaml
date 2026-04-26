@@ -1,22 +1,23 @@
 # do not modify these
 root: ./
-name: ros2_template
+name: vista
 socket_name: mrs
 attach: false
-startup_window: status
+startup_window: vista
 pre_window: 
-  - export UAV_NAME=uav1
+  - source ./../../../install/setup.bash
   - export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+  - export LLAMA_SERVER_DIR=~/Documents/GitHub/llama.cpp
 windows:
   - router:
       layout: tiled
       panes:
         - ros2 run rmw_zenoh_cpp rmw_zenohd
-  - f4f_ros2_template:
+  - llama_server:
       layout: tiled
       panes:
-        # - ros2 launch f4f_ros2_template ros2_template.launch.py
-        - ros2 launch f4f_ros2_template ros2_template.launch.xml
-        - sleep 3; ros2 topic echo /$UAV_NAME/ros2_template/greetings
-        - 'history -s ros2 service call /$UAV_NAME/ros2_template/allow_publishing std_srvs/srv/Trigger {}'
-        - 'history -s ros2 service call /$UAV_NAME/ros2_template/ban_publishing std_srvs/srv/Trigger {}'
+        - ./run_llama_server.sh $LLAMA_SERVER_DIR
+  - vista:
+      layout: tiled
+      panes:
+        - sleep 5; ros2 launch vista vista.launch.py
