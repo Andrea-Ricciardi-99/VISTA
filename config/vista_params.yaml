@@ -6,9 +6,12 @@ gemma_perception_node:
     vlm:
       host: "localhost"
       port: 8080
+      model_name: "vista-gemma"
+      connection_timeout_sec: 5
+      read_timeout_sec: 90
 
     # ROS2 topic for the input camera image
-    image_topic: "/image_raw"
+    image_topic: "/uav1/rpi_camera_back/image_raw"
 
     # ROS2 topic for publishing the VLM's perception data
     vlm_data_topic: "/vlm_data"

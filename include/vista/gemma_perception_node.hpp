@@ -45,8 +45,9 @@ private:
     // HTTP client for communicating with the llama.cpp server
     httplib::Client http_client_;
 
-    // System prompt loaded from config
+    // System prompt and model name loaded from config
     std::string system_prompt_;
+    std::string vlm_model_name_;
 };
 
 } // namespace vista

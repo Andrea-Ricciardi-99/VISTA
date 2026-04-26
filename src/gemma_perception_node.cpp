@@ -21,19 +21,25 @@ GemmaPerceptionNode::GemmaPerceptionNode(const rclcpp::NodeOptions& options)
     this->declare_parameter<std::string>("system_prompt", "Describe the scene.");
     this->declare_parameter<int>("jpeg_quality", 90);
     this->declare_parameter<std::string>("vlm_data_topic", "vlm_data");
+    this->declare_parameter<std::string>("vlm.model_name", "gemma-4-E4B-it-Q4_K_M.gguf");
+    this->declare_parameter<int>("vlm.connection_timeout_sec", 5);
+    this->declare_parameter<int>("vlm.read_timeout_sec", 90);
 
     // Get parameters
     auto image_topic = this->get_parameter("image_topic").as_string();
     system_prompt_ = this->get_parameter("system_prompt").as_string();
     auto vlm_data_topic = this->get_parameter("vlm_data_topic").as_string();
+    vlm_model_name_ = this->get_parameter("vlm.model_name").as_string();
+    auto conn_timeout = this->get_parameter("vlm.connection_timeout_sec").as_int();
+    auto read_timeout = this->get_parameter("vlm.read_timeout_sec").as_int();
 
     // Set up subscription & publisher
     subscription_ = this->create_subscription<sensor_msgs::msg::Image>(
-        image_topic, 10, std::bind(&GemmaPerceptionNode::image_callback, this, std::placeholders::_1));
+        image_topic, rclcpp::SensorDataQoS(), std::bind(&GemmaPerceptionNode::image_callback, this, std::placeholders::_1));
     vlm_data_publisher_ = this->create_publisher<vista::msg::VLMData>(vlm_data_topic, 10);
 
-    http_client_.set_connection_timeout(5, 0); // 5 seconds
-    http_client_.set_read_timeout(30, 0); // 30 seconds
+    http_client_.set_connection_timeout(conn_timeout, 0);
+    http_client_.set_read_timeout(read_timeout, 0);
 
     RCLCPP_INFO(this->get_logger(), "GemmaPerceptionNode has been initialized.");
     RCLCPP_INFO(this->get_logger(), "Connecting to VLM at %s:%ld", 
@@ -81,7 +87,7 @@ std::string GemmaPerceptionNode::call_vlm(const std::vector<unsigned char>& imag
     std::string base64_image = httplib::detail::base64_encode(image_data);
 
     json payload = {
-        {"model", "gemma-4-E4B-it"}, // Model name can be parameterized if needed
+        {"model", vlm_model_name_},
         {"messages", json::array({
             {
                 {"role", "user"},

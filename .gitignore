@@ -2,12 +2,10 @@
 *.swo
 
 __pycache__
-*/.tmuxinator.yml
 
 .cache
 .vscode
 
 compile_commands.json
 
-# Ignore vendored dependencies
 /src/third_party/

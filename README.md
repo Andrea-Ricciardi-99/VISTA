@@ -1,165 +1,152 @@
 # VISTA — Visual Intelligence State-Tree Architecture
 
-VISTA is a robotics middleware framework that bridges on-device Vision-Language Model (VLM) perception with reactive Behavior Tree (BT) control. It targets edge deployment (NVIDIA Jetson, embedded hardware) with no cloud dependency and no model fine-tuning required.
+**A ROS2 framework for bridging on-device Vision-Language Model perception with reactive Behavior Tree control.**
 
-## Overview
+VISTA is a robotics middleware framework designed for edge deployment. It uses a local Vision-Language Model (VLM) for high-level scene understanding and a C++ Behavior Tree (BT) for safe, real-time decision-making. The two systems are decoupled, communicating asynchronously to ensure the robot's controller is never blocked by the slow inference speed of the large model.
 
-This repository provides a ROS2 implementation of the VISTA framework. It runs a local Gemma-4 model for high-level scene understanding and uses a C++ Behavior Tree for safe, real-time decision-making. The two systems are decoupled, communicating asynchronously over a ROS2 topic.
+---
 
-### 🎯 Key Features
+## What It Does: The VISTA Architecture
 
-- **🧠 VLM-Powered Perception**: Utilizes a local Gemma-4 Vision-Language Model via `llama.cpp` for advanced scene analysis.
-- **⚡ Fast & Safe Control**: Employs a C++ Behavior Tree (`BehaviorTree.CPP v4`) for deterministic, real-time robot control logic.
-- **🔌 Decoupled Architecture**: A "slow" perception loop (~2-5 Hz) provides state estimates to a "fast" control loop (~50 Hz), preventing the VLM from directly triggering actions.
-- **🧩 Composable ROS2 Nodes**: Built with a modern, component-based ROS2 architecture for performance and efficiency.
-- **🌐 Offline-First**: Designed to run entirely on-device, requiring no internet connection or cloud APIs.
-- **⚙️ Flexible Configuration**: Key parameters, including the VLM system prompt, are exposed in a central YAML file, allowing easy adaptation to new robot domains without code changes.
+VISTA consists of two core, decoupled subsystems: a **slow perception loop** and a **fast control loop**.
 
-## Prerequisites
+### 1. Slow Loop: VLM-Powered Perception
 
-### System Requirements
+The `GemmaPerceptionNode` is responsible for understanding the world.
+- **Receives Camera Images**: Subscribes to a standard ROS2 image topic.
+- **Queries the VLM**: On each new image, it sends the image data along with a configurable text prompt to a local `llama.cpp` server running the Gemma-4 VLM.
+- **Publishes Structured Data**: It receives a JSON response from the VLM, parses it, and publishes it as a `vista/msg/VLMData` message to the `/vlm_data` topic.
 
-- Ubuntu 24.04 (recommended)
-- ROS2 Jazzy
-- C++17 capable compiler
+This process is slow (~2–5 Hz) and depends on the complexity of the scene and the hardware.
 
-### Inference Server & Model Setup
+### 2. Fast Loop: Behavior Tree Control
 
-This project requires a local `llama.cpp` server running the Gemma-4 model.
+The `BehaviorTreeNode` is the robot's real-time "brain".
+- **Receives VLM Data**: It subscribes to the `/vlm_data` topic and uses the incoming messages to update its internal state (its "Blackboard").
+- **Makes Decisions**: It runs a `BehaviorTree.CPP` tree at a high, constant frequency (e.g., 50 Hz). On every "tick," the tree evaluates the latest data from the blackboard and chooses an action.
 
-#### 1. Build `llama.cpp` from Source
+This ensures the robot is always reactive and making decisions based on the most recent information it has, even if a new perception result hasn't arrived yet.
 
-```bash
-git clone https://github.com/ggml-org/llama.cpp
-cd llama.cpp
-cmake -B build -DGGML_CUDA=ON -DBUILD_SHARED_LIBS=OFF -DLLAMA_CURL=ON
-cmake --build build --config Release --target llama-cli llama-server llama-mtmd-cli -j4
+---
+
+## The Behavior Tree Decision Logic
+
+The heart of the `BehaviorTreeNode` is its tree structure, which defines how decisions are made. The root of our tree is a **`<Fallback>`** node.
+
+A `<Fallback>` node (also known as a "Selector" or "Priority" node) tries to execute its children in order, from left to right. It stops and reports success as soon as one of its children succeeds. It only fails if all of its children fail.
+
+This creates a clear priority-based decision system:
+
 ```
-> **Note:** If you get an `unknown model architecture: 'gemma4'` error later, your `llama.cpp` version is too old. Navigate to the `llama.cpp` directory, run `git pull`, and rebuild.
-
-#### 2. Download the Models
-
-Install the HuggingFace CLI: `curl -LsSf https://hf.co/cli/install.sh | bash`
-
-Then download the model and vision projector files:
-
-```bash
-# Create a directory for your models
-mkdir -p ~/models/gemma-4
-
-# Model weights (~4.6 GB)
-hf download unsloth/gemma-4-E4B-it-GGUF 
-  gemma-4-E4B-it-Q4_K_M.gguf 
-  --local-dir ~/models/gemma-4
-
-# Vision projector (~990 MB)
-hf download unsloth/gemma-4-E4B-it-GGUF 
-  mmproj-F16.gguf 
-  --local-dir ~/models/gemma-4
+<Fallback>
+  ├─ 1. (High Priority) Hazard Sequence
+  ├─ 2. (Medium Priority) Target Sequence
+  └─ 3. (Low Priority) Default Behavior
 ```
 
-## Installation
+#### Branch 1: Hazard Response (High Priority)
 
-1.  Clone this repository into your ROS2 workspace:
-    ```bash
-    # Example for a workspace named 'vista_ws'
-    mkdir -p ~/vista_ws/src
-    cd ~/vista_ws/src
-    git clone <this-repository-url> vista
-    ```
+This branch is a **`<Sequence>`** node, which executes its children in order and only succeeds if all children succeed.
 
-2.  Build the workspace:
-    ```bash
-    cd ~/vista_ws
-    colcon build
-    source install/setup.bash
-    ```
+-   **Structure**: `<Sequence>` → `IsHazardous` (Condition) → `RecoveryBehavior` (Action)
+-   **Trigger**: This branch runs if the `hazard_level` from the VLM is `2` or greater.
+-   **Action**: If the condition is met, the tree immediately executes the `RecoveryBehavior` action. Because this is the highest priority branch, the robot will always try to handle hazards before doing anything else.
 
-> **Note on Dependencies:** The `BehaviorTree.CPP` library is included as a vendored dependency in the `src/third_party` directory. The build system will compile and link it automatically. You do not need to install it separately.
+#### Branch 2: Target Pursuit (Medium Priority)
 
-## Running the System
+This is the second branch in the `<Fallback>`. It will only run if the Hazard Response branch fails (i.e., the `hazard_level` is less than 2).
 
-#### Step 1: Start the Inference Server
+-   **Structure**: `<Sequence>` → `IsTargetVisible` (Condition) → `PursueTarget` (Action)
+-   **Trigger**: This branch runs if the `target_visible` flag from the VLM is `true`.
+-   **Action**: If a target is visible, the tree executes the `PursueTarget` action.
 
-In a new terminal, navigate to your `llama.cpp` directory and run the server with the following command. Adjust model paths if you downloaded them elsewhere.
+#### Branch 3: Default Behavior (Low Priority)
 
-```bash
-./llama-server 
-  -m ~/models/gemma-4/gemma-4-E4B-it-Q4_K_M.gguf 
-  --mmproj ~/models/gemma-4/mmproj-F16.gguf 
-  --no-mmproj-offload 
-  --host 0.0.0.0 
-  --port 8080 
-  -ngl 99 
-  -c 2048
-```
--   `--no-mmproj-offload`: Keeps the vision encoder on CPU to prevent VRAM overflow on consumer-grade GPUs.
--   `-ngl 99`: Offloads all LLM layers to the GPU.
--   `-c 2048`: Reduces the context window to fit within ~4GB of VRAM.
+This is the final child of the `<Fallback>` node. It is a simple **`<Action>`** node.
 
-#### Step 2: Launch the VISTA Nodes
+-   **Structure**: `DefaultBehavior` (Action)
+-   **Trigger**: This action only runs if **both** the Hazard branch and the Target branch have failed. This means there are no critical hazards AND no target is currently visible.
+-   **Action**: The robot executes its `DefaultBehavior`, such as exploring or waiting.
 
-In a separate terminal (after sourcing your workspace), run the VISTA launch file:
-
-```bash
-ros2 launch vista vista.launch.py
-```
-This will start both the `GemmaPerceptionNode` and the `BehaviorTreeNode` in a single, efficient component container.
-
+---
 ## ROS2 API
 
-### Nodes
+### Topics
 
 #### `GemmaPerceptionNode`
-The "slow loop" node responsible for perception. It subscribes to camera images, sends them to the `llama.cpp` server, parses the JSON response, and publishes the structured data.
-
--   **Published Topics**:
-    -   `/vlm_data` (`vista/msg/VLMData`): The structured output from the VLM.
--   **Subscribed Topics**:
-    -   `/image_raw` (`sensor_msgs/msg/Image`): The input camera feed. This can be remapped in the params file.
+-   **Published:**
+    -   `/vlm_data` (`vista/msg/VLMData`): Structured JSON data from the VLM.
+-   **Subscribed:**
+    -   `/uav1/rpi_camera_back/image_raw` (`sensor_msgs/msg/Image`): The input camera feed (configurable).
 
 #### `BehaviorTreeNode`
-The "fast loop" node responsible for control. It subscribes to the VLM data, updates its internal blackboard, and "ticks" a Behavior Tree at a high frequency to select and execute actions.
+-   **Subscribed:**
+    -   `/vlm_data` (`vista/msg/VLMData`): Consumes perception data to update its internal blackboard for decision-making.
 
--   **Subscribed Topics**:
-    -   `/vlm_data` (`vista/msg/VLMData`): Consumes the perception data to make decisions.
--   **Actions**: The current BT contains stub actions that log to the console:
-    -   `RecoveryBehavior`: Triggered when `hazard_level >= 2`.
-    -   `PursueTarget`: Triggered when `target_visible == true`.
-    -   `DefaultBehavior`: The fallback action.
-
-### Messages
-
-#### `vista/msg/VLMData`
-The message used for communication between the perception and control nodes.
-
--   `string scene_state`: A high-level summary of the scene.
--   `int32 hazard_level`: An integer from 0 (Safe) to 3 (Critical).
--   `bool target_visible`: True if the primary target is visible.
--   `int32[4] target_bbox`: The bounding box `[x1, y1, x2, y2]` of the target.
--   `float32 confidence`: The model's confidence in its assessment (0.0-1.0).
--   `string description`: A natural language description of the scene.
+---
 
 ## Configuration
 
-All key parameters are located in `config/vista_params.yaml`.
+Edit `config/vista_params.yaml` to configure the system.
 
--   **`gemma_perception_node`**:
-    -   `vlm.host`, `vlm.port`: Connection details for the `llama.cpp` server.
-    -   `image_topic`: The ROS topic for the input camera image.
-    -   `vlm_data_topic`: The ROS topic for publishing VLM data.
-    -   `system_prompt`: **(Most Important)** The prompt that instructs the VLM how to analyze the image and what JSON to return. Modifying this is the primary way to adapt VISTA to a new task.
+```yaml
+# Parameters for the GemmaPerceptionNode
+gemma_perception_node:
+  ros__parameters:
 
--   **`behavior_tree_node`**:
-    -   `vlm_data_topic`: The topic to subscribe to for VLM data (should match the publisher).
-    -   `bt_tick_rate`: The frequency (in Hz) at which the Behavior Tree is executed.
+    # VLM Server connection details
+    vlm:
+      host: "localhost"
+      port: 8080
+      model_name: "vista-gemma"
+      connection_timeout_sec: 5 # Time to wait to connect
+      read_timeout_sec: 90      # Time to wait for a response
 
-## Troubleshooting
+    # ROS2 topic for the input camera image
+    image_topic: "/uav1/rpi_camera_back/image_raw"
 
--   **Build Fails (Cannot find `cv_bridge.h` or similar)**: Your ROS2 environment is likely not sourced correctly or is incomplete. Ensure you have a full `ros-jazzy-desktop-full` installation and that you have run `source /opt/ros/jazzy/setup.bash`.
--   **`unknown model architecture: 'gemma4'`**: Pull the latest changes for `llama.cpp` and rebuild it.
--   **VRAM Out of Memory**: Ensure you are using the `--no-mmproj-offload` flag when starting the `llama-server`.
--   **No data on `/vlm_data` topic**:
-    1.  Verify the `llama-server` is running and not showing errors.
-    2.  Check that an image is being published on the `/image_raw` topic (`ros2 topic echo /image_raw`).
-    3.  Check the log output of the `gemma_perception_node` for connection errors.
+    # ROS2 topic for publishing the VLM's perception data
+    vlm_data_topic: "/vlm_data"
+
+    # Quality for JPEG encoding (1-100)
+    jpeg_quality: 90
+
+    # The system prompt sent to the VLM with every image.
+    # This is the primary way to adapt VISTA to new tasks.
+    system_prompt: |
+      You are an expert robot vision system...
+
+# Parameters for the BehaviorTreeNode
+behavior_tree_node:
+  ros__parameters:
+    
+    # Topic to subscribe to for VLM data (must match publisher)
+    vlm_data_topic: "/vlm_data"
+
+    # Rate at which to tick the behavior tree in Hz
+    bt_tick_rate: 50.0
+```
+
+---
+## Quick Start
+
+### Prerequisites
+- Ubuntu 24.04, ROS2 Jazzy
+- A local `llama.cpp` server with the Gemma-4 model. (See the previous `README.md` for detailed setup instructions).
+
+### Build
+```bash
+cd ~/vista_ws
+colcon build --packages-select vista
+source install/setup.bash
+```
+
+### Launch
+The provided `tmux` scripts are the easiest way to run the full system.
+1.  **Configure Paths**: Edit `tmux/session.yaml` and `tmux/run_llama_server.sh` to set the correct paths for your `llama.cpp` installation and models.
+2.  **Start System**:
+    ```bash
+    cd tmux
+    ./start.sh
+    ```
+This will launch the `llama.cpp` server and the VISTA ROS2 nodes in a managed `tmux` session.
