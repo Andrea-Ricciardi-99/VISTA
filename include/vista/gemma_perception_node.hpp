@@ -43,7 +43,7 @@ private:
     rclcpp::Publisher<vista::msg::VLMData>::SharedPtr vlm_data_publisher_;
 
     // HTTP client for communicating with the llama.cpp server
-    httplib::Client http_client_;
+    std::unique_ptr<httplib::Client> http_client_;
 
     // System prompt and model name loaded from config
     std::string system_prompt_;

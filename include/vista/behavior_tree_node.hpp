@@ -4,6 +4,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "behaviortree_cpp/bt_factory.h"
 #include "vista/msg/vlm_data.hpp"
+#include <mutex>
 
 namespace vista {
 
@@ -23,14 +24,15 @@ private:
     void register_custom_nodes(BT::BehaviorTreeFactory& factory);
     
     /**
-     * @brief Defines and creates the Behavior Tree structure.
+     * @brief Defines and creates the Behavior Tree structure from an XML string.
      */
-    void create_behavior_tree();
+    void create_behavior_tree(const std::string& xml_text);
 
     rclcpp::Subscription<vista::msg::VLMData>::SharedPtr vlm_data_subscription_;
     BT::BehaviorTreeFactory factory_;
     BT::Tree tree_;
     BT::Blackboard::Ptr blackboard_;
+    mutable std::mutex blackboard_mutex_;
 
     // Timer to tick the tree
     rclcpp::TimerBase::SharedPtr tree_tick_timer_;

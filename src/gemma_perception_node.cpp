@@ -10,41 +10,31 @@ using json = nlohmann::json;
 namespace vista {
 
 GemmaPerceptionNode::GemmaPerceptionNode(const rclcpp::NodeOptions& options)
-    : Node("gemma_perception_node", options),
-      http_client_(
-          this->declare_parameter<std::string>("vlm.host", "localhost"),
-          this->declare_parameter<int>("vlm.port", 8080)
-      ) {
-
-    // Declare parameters
-    this->declare_parameter<std::string>("image_topic", "/image_raw");
-    this->declare_parameter<std::string>("system_prompt", "Describe the scene.");
-    this->declare_parameter<int>("jpeg_quality", 90);
-    this->declare_parameter<std::string>("vlm_data_topic", "vlm_data");
-    this->declare_parameter<std::string>("vlm.model_name", "gemma-4-E4B-it-Q4_K_M.gguf");
-    this->declare_parameter<int>("vlm.connection_timeout_sec", 5);
-    this->declare_parameter<int>("vlm.read_timeout_sec", 90);
-
-    // Get parameters
-    auto image_topic = this->get_parameter("image_topic").as_string();
-    system_prompt_ = this->get_parameter("system_prompt").as_string();
-    auto vlm_data_topic = this->get_parameter("vlm_data_topic").as_string();
-    vlm_model_name_ = this->get_parameter("vlm.model_name").as_string();
-    auto conn_timeout = this->get_parameter("vlm.connection_timeout_sec").as_int();
-    auto read_timeout = this->get_parameter("vlm.read_timeout_sec").as_int();
+    : Node("gemma_perception_node", options)
+{
+    // Declare and get parameters
+    auto host = this->declare_parameter<std::string>("vlm.host", "localhost");
+    auto port = this->declare_parameter<int>("vlm.port", 8080);
+    auto image_topic = this->declare_parameter<std::string>("image_topic", "/image_raw");
+    system_prompt_ = this->declare_parameter<std::string>("system_prompt", "Describe the scene.");
+    this->declare_parameter<int>("jpeg_quality", 90); // Used directly in image_callback
+    auto vlm_data_topic = this->declare_parameter<std::string>("vlm_data_topic", "vlm_data");
+    vlm_model_name_ = this->declare_parameter<std::string>("vlm.model_name", "gemma-4-E4B-it-Q4_K_M.gguf");
+    auto conn_timeout = this->declare_parameter<int>("vlm.connection_timeout_sec", 5);
+    auto read_timeout = this->declare_parameter<int>("vlm.read_timeout_sec", 90);
 
     // Set up subscription & publisher
     subscription_ = this->create_subscription<sensor_msgs::msg::Image>(
         image_topic, rclcpp::SensorDataQoS(), std::bind(&GemmaPerceptionNode::image_callback, this, std::placeholders::_1));
     vlm_data_publisher_ = this->create_publisher<vista::msg::VLMData>(vlm_data_topic, 10);
 
-    http_client_.set_connection_timeout(conn_timeout, 0);
-    http_client_.set_read_timeout(read_timeout, 0);
+    // Setup HTTP client
+    http_client_ = std::make_unique<httplib::Client>(host, port);
+    http_client_->set_connection_timeout(conn_timeout, 0);
+    http_client_->set_read_timeout(read_timeout, 0);
 
     RCLCPP_INFO(this->get_logger(), "GemmaPerceptionNode has been initialized.");
-    RCLCPP_INFO(this->get_logger(), "Connecting to VLM at %s:%ld", 
-        this->get_parameter("vlm.host").as_string().c_str(), 
-        this->get_parameter("vlm.port").as_int());
+    RCLCPP_INFO(this->get_logger(), "Connecting to VLM at %s:%d", host.c_str(), static_cast<int>(port));
 }
 
 void GemmaPerceptionNode::image_callback(const sensor_msgs::msg::Image::SharedPtr msg) {
@@ -78,7 +68,7 @@ void GemmaPerceptionNode::image_callback(const sensor_msgs::msg::Image::SharedPt
 }
 
 std::string GemmaPerceptionNode::call_vlm(const std::vector<unsigned char>& image_jpeg) {
-    if (!http_client_.is_valid()) {
+    if (!http_client_ || !http_client_->is_valid()) {
         RCLCPP_ERROR(this->get_logger(), "HTTP client is not valid. Check VLM server address and port.");
         return "";
     }
@@ -110,7 +100,7 @@ std::string GemmaPerceptionNode::call_vlm(const std::vector<unsigned char>& imag
     };
 
     RCLCPP_DEBUG(this->get_logger(), "Sending payload to VLM.");
-    auto res = http_client_.Post("/v1/chat/completions", payload.dump(), "application/json");
+    auto res = http_client_->Post("/v1/chat/completions", payload.dump(), "application/json");
 
     if (res) {
         if (res->status == 200) {

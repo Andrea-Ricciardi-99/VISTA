@@ -49,3 +49,21 @@ behavior_tree_node:
 
     # Rate at which to tick the behavior tree in Hz
     bt_tick_rate: 50.0
+
+    # Behavior Tree XML definition
+    bt_xml: |
+      <root BTCPP_format="4">
+          <BehaviorTree ID="MainTree">
+              <Fallback name="root_fallback">
+                  <Sequence name="hazard_sequence">
+                      <IsHazardous hazard_level_threshold="2" hazard_level="{hazard_level}"/>
+                      <RecoveryBehavior/>
+                  </Sequence>
+                  <Sequence name="target_sequence">
+                      <IsTargetVisible target_visible="{target_visible}"/>
+                      <PursueTarget target_bbox="{target_bbox}"/>
+                  </Sequence>
+                  <DefaultBehavior/>
+              </Fallback>
+          </BehaviorTree>
+      </root>
