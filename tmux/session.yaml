@@ -1,14 +1,14 @@
-# do not modify these
 root: ./
 name: vista
-socket_name: mrs
+socket_name: vista
 attach: false
+tmux_options: -f <%= ENV['TMUX_DIR'] %>/config/tmux.conf
 startup_window: vista
-pre_window: 
+pre_window:
   - source ./../../../install/setup.bash
   - export RMW_IMPLEMENTATION=rmw_zenoh_cpp
   - export LLAMA_SERVER_DIR=/home/andrea/Documents/GitHub/llama.cpp
-  - export ROSBAG_DIR=/home/andrea/Desktop/calib\ rosbags/extrinsics_onboard_bag/
+  - export ROSBAG_DIR="/home/andrea/Desktop/calib rosbags/extrinsics_onboard_bag/"
 windows:
   - router:
       layout: tiled
@@ -25,7 +25,7 @@ windows:
   - rosbag_player:
       layout: tiled
       panes:
-        - ros2 bag play $ROSBAG_DIR --loop
+        - ros2 bag play "$ROSBAG_DIR" --loop
   - vlm_data:
       layout: tiled
       panes:
