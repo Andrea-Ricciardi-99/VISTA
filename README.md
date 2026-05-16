@@ -1,5 +1,22 @@
 # VISTA - Visual Intelligence State-Tree Architecture
 
+<p align="left">
+  <img src="https://img.shields.io/badge/status-Work_in_Progress-yellow.svg" alt="Work in Progress">
+  <img src="https://img.shields.io/badge/ROS_2-Jazzy-blue" alt="ROS 2 Jazzy">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0">
+  </a>
+  <!-- Uncomment these once you have GitHub Actions set up -->
+  <!-- 
+  <a href="https://github.com/Andrea-Ricciardi-99/VISTA/actions/workflows/build.yml">
+    <img src="https://github.com/Andrea-Ricciardi-99/VISTA/actions/workflows/build.yml/badge.svg" alt="Build Status">
+  </a>
+  <a href="https://github.com/Andrea-Ricciardi-99/VISTA/actions/workflows/lint.yml">
+    <img src="https://github.com/Andrea-Ricciardi-99/VISTA/actions/workflows/lint.yml/badge.svg" alt="Linting Status">
+  </a>
+  -->
+</p>
+
 **A ROS2 framework for bridging on-device Vision-Language Model perception with reactive Behavior Tree control.**
 
 VISTA is a robotics middleware framework designed for edge deployment. It uses a local Vision-Language Model (VLM) for high-level scene understanding and a C++ Behavior Tree (BT) for safe, real-time decision-making. The two systems are decoupled, communicating asynchronously to ensure the robot's controller is never blocked by the slow inference speed of the large model.
