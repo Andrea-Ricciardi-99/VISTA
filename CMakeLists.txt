@@ -13,6 +13,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(cv_bridge REQUIRED)
 find_package(OpenCV REQUIRED)
@@ -46,6 +47,7 @@ target_include_directories(vista_components PUBLIC
 ament_target_dependencies(vista_components
   "rclcpp"
   "rclcpp_components"
+  "ament_index_cpp"
   "sensor_msgs"
   "cv_bridge"
   "std_msgs"

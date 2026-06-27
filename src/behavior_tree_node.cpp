@@ -1,8 +1,54 @@
 #include "vista/behavior_tree_node.hpp"
+#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "behaviortree_cpp/bt_factory.h"
 #include <rclcpp_components/register_node_macro.hpp>
+#include <exception>
+#include <fstream>
+#include <sstream>
+#include <vector>
 
 namespace vista {
+
+namespace {
+
+bool is_absolute_path(const std::string& path) {
+    return !path.empty() && path.front() == '/';
+}
+
+bool read_file(const std::string& path, std::string& output) {
+    std::ifstream file(path);
+    if (!file.is_open()) {
+        return false;
+    }
+
+    std::stringstream buffer;
+    buffer << file.rdbuf();
+    output = buffer.str();
+    return true;
+}
+
+std::vector<std::string> bt_xml_path_candidates(const std::string& path) {
+    if (path.empty()) {
+        return {};
+    }
+
+    if (is_absolute_path(path)) {
+        return {path};
+    }
+
+    std::vector<std::string> candidates{path};
+    try {
+        const auto package_share = ament_index_cpp::get_package_share_directory("vista");
+        candidates.push_back(package_share + "/" + path);
+        candidates.push_back(package_share + "/config/" + path);
+    } catch (const std::exception&) {
+        // If the package share path is unavailable, keep the direct relative path.
+    }
+    return candidates;
+}
+
+} // namespace
+
 
 // --- Custom Action Nodes ---
 
@@ -110,10 +156,26 @@ BehaviorTreeNode::BehaviorTreeNode(const rclcpp::NodeOptions& options)
     // Declare and get parameters
     auto vlm_data_topic = this->declare_parameter<std::string>("vlm_data_topic", "/vlm_data");
     auto tick_rate = this->declare_parameter<double>("bt_tick_rate", 50.0);
+    auto bt_xml_path = this->declare_parameter<std::string>("bt_xml_path", "");
     auto bt_xml = this->declare_parameter<std::string>("bt_xml", "");
 
     if (bt_xml.empty()) {
-        RCLCPP_ERROR(this->get_logger(), "The 'bt_xml' parameter is empty. The behavior tree will not be created.");
+        for (const auto& candidate_path : bt_xml_path_candidates(bt_xml_path)) {
+            if (read_file(candidate_path, bt_xml)) {
+                RCLCPP_INFO(this->get_logger(), "Loaded Behavior Tree XML from file: %s", candidate_path.c_str());
+                break;
+            }
+        }
+    } else {
+        RCLCPP_WARN(this->get_logger(), "Loaded Behavior Tree XML from deprecated inline 'bt_xml' parameter.");
+    }
+
+    if (bt_xml.empty()) {
+        if (bt_xml_path.empty()) {
+            RCLCPP_ERROR(this->get_logger(), "Both 'bt_xml_path' and deprecated 'bt_xml' are empty. The behavior tree will not be created.");
+        } else {
+            RCLCPP_ERROR(this->get_logger(), "Could not read Behavior Tree XML file from 'bt_xml_path': %s", bt_xml_path.c_str());
+        }
         return;
     }
     
